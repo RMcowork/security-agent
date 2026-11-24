@@ -1,0 +1,20 @@
+# macOS / Python noise
+.DS_Store
+__pycache__/
+*.pyc
+
+# Generated scan output (re-create with `python3 -m secagent ...`)
+reports/
+
+# Real authorization file: it names who approved testing and which hosts are in scope.
+# Only scope.example.json is committed.
+scope.json
+scope.*.json
+!scope.example.json
+
+# Local Claude Code state
+.claude/.cc-writes/
+.claude/settings.local.json
+
+# Third-party course material (AiDO Lesson 12). Referenced in the docs, not redistributed.
+Security and Privacy.pdf

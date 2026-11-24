@@ -1,0 +1,12 @@
+{
+  "engagement": "REPLACE: short name, e.g. Acme staging review Q4",
+  "authorized_by": "REPLACE: name/email of the person with authority over the targets",
+  "authorization_ref": "REPLACE: ticket, contract, or email reference proving permission",
+  "expires": "2026-12-31",
+  "mode": "passive",
+  "allowed_hosts": ["REPLACE-staging.yourdomain.tld", "*.REPLACE-test.yourdomain.tld"],
+  "code_roots": ["/absolute/path/to/repo-you-own"],
+  "max_requests_per_second": 2,
+  "max_total_requests": 300,
+  "out_of_scope_paths": ["/logout", "/admin/delete", "/payments"]
+}

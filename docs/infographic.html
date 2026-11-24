@@ -1,0 +1,403 @@
+<title>Security Review Agent</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout concept: one inspection-form style sheet, read top to bottom:
+     problem, people, function, mechanism, output, coverage, evidence, limits. */
+  :root {
+    --bg: #F1F5F6;
+    --surface: #FFFFFF;
+    --ink: #0E2730;
+    --muted: #4A6570;
+    --line: #CFDBDF;
+    --accent: #0B6B7A;
+    --accent-soft: #DCEEF1;
+    --signal: #B87400;
+    --signal-soft: #FBEFD3;
+    --crit: #B3261E;
+    --on-crit: #FFFFFF;
+    --ok: #1E7B4F;
+    --code-bg: #0E2730;
+    --code-ink: #DCEEF1;
+    --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0A1A20; --surface: #112830; --ink: #E6F0F2; --muted: #94ACB4; --line: #244652;
+      --accent: #55C3D3; --accent-soft: #14383F; --signal: #F2B53D; --signal-soft: #3A2E10;
+      --crit: #FF8A80; --on-crit: #1A0B0A; --ok: #6FD3A0; --code-bg: #071419; --code-ink: #CFE6EA;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0A1A20; --surface: #112830; --ink: #E6F0F2; --muted: #94ACB4; --line: #244652;
+    --accent: #55C3D3; --accent-soft: #14383F; --signal: #F2B53D; --signal-soft: #3A2E10;
+    --crit: #FF8A80; --on-crit: #1A0B0A; --ok: #6FD3A0; --code-bg: #071419; --code-ink: #CFE6EA;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 0 56px;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  h1, h2, h3 { line-height: 1.15; text-wrap: balance; margin: 0; }
+  p { margin: 0; }
+  .eyebrow {
+    font-family: var(--font-mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  section { margin-top: 56px; }
+  section > .eyebrow { margin-bottom: 8px; }
+  section > h2 { font-size: clamp(1.5rem, 3.2vw, 2rem); font-weight: 600; max-width: 28ch; }
+  .lede { color: var(--muted); max-width: 62ch; margin-top: 10px; }
+
+  /* header */
+  header { padding-top: 40px; }
+  header h1 { font-size: clamp(2rem, 6vw, 3.4rem); font-weight: 700; letter-spacing: -0.02em; max-width: 16ch; }
+  header .sub { font-size: clamp(1.05rem, 2.2vw, 1.3rem); color: var(--muted); max-width: 52ch; margin-top: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--ink); font-weight: 500; font-size: 14px;
+  }
+  .chip svg { width: 18px; height: 18px; stroke: var(--accent); }
+  svg { fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* cards */
+  .grid { display: grid; gap: 16px; margin-top: 24px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+  .card h3 { font-size: 1.05rem; font-weight: 600; margin-bottom: 6px; }
+  .card p { color: var(--muted); font-size: 15px; }
+  .card .ico { width: 28px; height: 28px; stroke: var(--accent); margin-bottom: 10px; }
+
+  /* options table */
+  .scroll { overflow-x: auto; margin-top: 24px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 14.5px; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  tr:last-child td { border-bottom: 0; }
+  tr.us td { background: var(--accent-soft); font-weight: 500; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+
+  /* people */
+  .who { display: grid; gap: 12px; margin-top: 24px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+  .person { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+  .person h3 { font-size: 1rem; font-weight: 600; }
+  .person .sit { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .person .gets { margin-top: 10px; font-size: 14.5px; }
+  .person .gets b { font-family: var(--font-mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); display: block; margin-bottom: 2px; }
+  .notfor { margin-top: 16px; border: 1px dashed var(--signal); background: var(--signal-soft); border-radius: 10px; padding: 14px 18px; }
+  .notfor b { font-family: var(--font-mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--signal); }
+  .notfor ul { margin: 6px 0 0; padding-left: 18px; font-size: 14.5px; }
+
+  /* function panel */
+  .fn { display: grid; gap: 16px; margin-top: 24px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .fn .card .tag { font-family: var(--font-mono); font-size: 12px; color: var(--accent); margin-top: 10px; display: block; }
+
+  /* steps */
+  ol.steps { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); counter-reset: s; }
+  ol.steps li { position: relative; padding-top: 22px; min-width: 0; }
+  ol.steps li::before {
+    content: ""; position: absolute; top: 6px; left: 0; right: -16px; height: 2px; background: var(--line);
+  }
+  ol.steps li:last-child::before { right: 0; }
+  ol.steps li::after {
+    counter-increment: s; content: counter(s); position: absolute; top: -6px; left: 0;
+    width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--surface);
+    font-family: var(--font-mono); font-size: 13px; font-weight: 500; display: grid; place-items: center;
+  }
+  ol.steps h3 { font-size: 1rem; font-weight: 600; margin-top: 10px; }
+  ol.steps p { color: var(--muted); font-size: 14.5px; margin-top: 4px; }
+
+  .guard { margin-top: 28px; background: var(--code-bg); color: var(--code-ink); border-radius: 10px; padding: 18px 20px; }
+  .guard h3 { font-family: var(--font-mono); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; font-weight: 500; color: var(--signal); }
+  .guard ul { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px 24px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); font-size: 14.5px; }
+  .guard li { padding-left: 22px; position: relative; }
+  .guard li::before { content: ""; position: absolute; left: 0; top: .55em; width: 10px; height: 10px; border: 2px solid var(--signal); border-radius: 2px; }
+  .guard small { display: block; margin-top: 14px; color: #9FC2C9; font-size: 13px; }
+
+  /* roster */
+  .roster { margin-top: 24px; display: grid; gap: 10px; }
+  .agent { display: grid; grid-template-columns: minmax(150px, 210px) 1fr; gap: 6px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; align-items: center; }
+  .agent code { font-family: var(--font-mono); font-size: 14px; font-weight: 500; }
+  .agent .job { color: var(--muted); font-size: 14.5px; min-width: 0; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; grid-column: 1 / -1; }
+  .tool { font-family: var(--font-mono); font-size: 12px; padding: 2px 8px; border-radius: 4px; background: var(--accent-soft); }
+  .tool.run { background: var(--signal-soft); color: var(--signal); }
+  .legend { font-size: 13.5px; color: var(--muted); margin-top: 10px; }
+  .legend .tool { margin-right: 4px; }
+  @media (max-width: 560px) { .agent { grid-template-columns: 1fr; } }
+
+  /* report sample */
+  .report { display: grid; gap: 16px; margin-top: 24px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); align-items: start; }
+  .paper { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+  .paper .hd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .sev { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; font-weight: 500; padding: 2px 8px; border-radius: 4px; color: var(--on-crit); background: var(--crit); }
+  .paper h3 { font-size: 1.02rem; font-weight: 600; }
+  dl.lines { margin: 12px 0 0; display: grid; grid-template-columns: 96px 1fr; gap: 8px 12px; font-size: 14px; }
+  dl.lines dt { font-family: var(--font-mono); font-size: 12px; color: var(--accent); padding-top: 2px; }
+  dl.lines dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  dl.lines code { font-family: var(--font-mono); font-size: 12.5px; background: var(--accent-soft); padding: 1px 5px; border-radius: 3px; }
+  .first ol { margin: 10px 0 0; padding-left: 20px; font-size: 14.5px; }
+  .first li { margin-bottom: 6px; }
+  .secs { margin-top: 14px; display: grid; gap: 6px; font-size: 14px; }
+  .secs div { display: flex; gap: 10px; align-items: baseline; }
+  .secs b { font-family: var(--font-mono); font-size: 12px; min-width: 96px; color: var(--accent); font-weight: 500; }
+
+  /* coverage strip */
+  .cov { display: grid; gap: 10px; margin-top: 24px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .cell { border-radius: 10px; padding: 12px 14px; border: 1px solid var(--line); background: var(--surface); min-width: 0; }
+  .cell .id { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+  .cell .nm { font-weight: 600; font-size: 14.5px; line-height: 1.25; margin-top: 2px; }
+  .cell .st { font-size: 13px; margin-top: 8px; color: var(--muted); }
+  .cell.auto { border-left: 6px solid var(--accent); }
+  .cell.read { border-left: 6px solid var(--muted); }
+  .cell .human { display: inline-block; margin-top: 8px; font-family: var(--font-mono); font-size: 11px; padding: 2px 6px; border-radius: 4px; background: var(--signal-soft); color: var(--signal); }
+  .key { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 14px; font-size: 13.5px; color: var(--muted); }
+  .key i { display: inline-block; width: 18px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: middle; }
+  .key .a { background: var(--accent); } .key .r { background: var(--muted); } .key .h { background: var(--signal); }
+
+  /* evidence */
+  .ev { display: grid; gap: 16px; margin-top: 24px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
+  .big { font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .big small { font-size: .45em; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .dots { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
+  .dots i { width: 14px; height: 14px; border-radius: 3px; background: var(--accent); }
+  .dots i.half { background: linear-gradient(90deg, var(--accent) 50%, var(--line) 50%); }
+  .dots i.miss { background: transparent; border: 2px solid var(--crit); }
+  .note { font-size: 13.5px; color: var(--muted); margin-top: 14px; max-width: 70ch; }
+
+  /* limits + start */
+  .nots { display: grid; gap: 14px; margin-top: 24px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .nots .card h3 { color: var(--signal); }
+  pre.cmd { background: var(--code-bg); color: var(--code-ink); border-radius: 10px; padding: 16px 18px; overflow-x: auto; font-family: var(--font-mono); font-size: 13px; line-height: 1.7; margin: 24px 0 0; }
+  pre.cmd span { color: #7FB6BF; }
+  footer { margin-top: 48px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--line); padding-top: 16px; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0 4.9 4.9L21 13l-4 4-2-2-8 5-3-3 5-8-2-2 4-4z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-data" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-3 7a3.5 3.5 0 0 0 6 0zM19 7l-3 7a3.5 3.5 0 0 0 6 0z"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Security review agent</div>
+  <h1>A second reader before every deploy</h1>
+  <p class="sub">It reads your code, checks your live site with your permission, and writes one report that says what to fix first and what it did not check.</p>
+  <div class="chips">
+    <span class="chip"><svg><use href="#i-eye"/></svg>Reads your code</span>
+    <span class="chip"><svg><use href="#i-globe"/></svg>Checks your site, only with permission</span>
+    <span class="chip"><svg><use href="#i-doc"/></svg>Writes one honest report</span>
+  </div>
+</header>
+
+<section id="problem">
+  <div class="eyebrow">The problem</div>
+  <h2>Small products hold real data and rarely get a security review</h2>
+  <p class="lede">Attacks are automated, so size does not protect you. The mistakes are common and repeat. The usual ways to check them fit a small team badly.</p>
+  <div class="grid">
+    <div class="card"><svg class="ico"><use href="#i-data"/></svg><h3>Real data, small team</h3><p>Names, addresses, orders, API keys, sometimes cards. Often shipped fast, often with AI-written code.</p></div>
+    <div class="card"><svg class="ico"><use href="#i-bolt"/></svg><h3>Attacks do not pick targets</h3><p>Scripts try every address on the internet, all day. A small product meets the same attacks as a large one.</p></div>
+    <div class="card"><svg class="ico"><use href="#i-lock"/></svg><h3>The same mistakes repeat</h3><p>No "is this yours?" check, SQL built from text, secrets in code, debug left on. OWASP reports broken access control in every application it tested.</p></div>
+    <div class="card"><svg class="ico"><use href="#i-scale"/></svg><h3>Customers and law ask</h3><p>Questionnaires and privacy rules want an answer to: what do we hold, who can reach it, what happens on the day it leaks?</p></div>
+  </div>
+
+  <div class="scroll" role="region" aria-label="Options compared" tabindex="0">
+    <table>
+      <thead><tr><th>Option</th><th>Good at</th><th>Falls short</th></tr></thead>
+      <tbody>
+        <tr><td>No review</td><td>Costs nothing today</td><td>Finds out on the day it leaks</td></tr>
+        <tr><td>Penetration test</td><td>Depth, real exploitation</td><td>Slow, costly, rarely repeated</td></tr>
+        <tr><td>ISO 27001 / SOC 2</td><td>Shows the company manages risk</td><td>Describes the company, not whether this product has a bug</td></tr>
+        <tr><td>A scanner alone</td><td>Fast, repeatable</td><td>Noisy list, no context, no order of fixes, no word on what it skipped</td></tr>
+        <tr class="us"><td>This agent</td><td>Runs before every deploy; evidence for each finding; fixes ranked; verify steps</td><td>Not a pen test or a certificate; states what it did not check</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="people">
+  <div class="eyebrow">Who it is for</div>
+  <h2>Builders who need a review but not a security department</h2>
+  <p class="lede">Inferred from the course material and the original request; not yet validated with real users.</p>
+  <div class="who">
+    <div class="person"><h3>Solo builder or small-team lead</h3><p class="sit">About to deploy, no security specialist.</p><p class="gets"><b>Gets</b>The three fixes to make first, and a list of what was not checked.</p></div>
+    <div class="person"><h3>Developer using AI coding tools</h3><p class="sit">Lots of code they did not write line by line.</p><p class="gets"><b>Gets</b>A second reader that traces input to sink and flags missing checks.</p></div>
+    <div class="person"><h3>Freelancer or agency</h3><p class="sit">Handing over a client site and must show what was reviewed.</p><p class="gets"><b>Gets</b>A report that records scope, who authorized it, and coverage.</p></div>
+    <div class="person"><h3>Founder with a customer questionnaire</h3><p class="sit">A buyer asks about data, access and vendors.</p><p class="gets"><b>Gets</b>A data inventory and privacy questions to bring to the owner or a lawyer.</p></div>
+    <div class="person"><h3>Learner in a security course</h3><p class="sit">Wants a worked example of a read-only auditor.</p><p class="gets"><b>Gets</b>A small readable agent plus test apps with an answer key.</p></div>
+  </div>
+  <div class="notfor">
+    <b>Not for</b>
+    <ul>
+      <li>Anyone without permission to test the target. Every run needs a scope file naming who authorized it.</li>
+      <li>Teams that need a certificate, a legal opinion, or a penetration test of a high-risk system.</li>
+      <li>Large setups that need continuous, logged-in, multi-language coverage (not built yet).</li>
+    </ul>
+  </div>
+</section>
+
+<section id="function">
+  <div class="eyebrow">What it does</div>
+  <h2>Four jobs, one report</h2>
+  <div class="fn">
+    <div class="card"><svg class="ico"><use href="#i-eye"/></svg><h3>Reads the code</h3><p>A read-only auditor maps routes, tables, secrets and providers, walks the OWASP 2025 checklist, and drafts a data inventory.</p><span class="tag">security-auditor</span></div>
+    <div class="card"><svg class="ico"><use href="#i-globe"/></svg><h3>Checks the live site</h3><p>Ten built-in checks: headers, TLS, cookies, CORS, error pages, third-party scripts and more. Active mode adds exposed-file probes.</p><span class="tag">python3 -m secagent web</span></div>
+    <div class="card"><svg class="ico"><use href="#i-tool"/></svg><h3>Runs scanners you have</h3><p>Bandit, pip-audit and Nikto when installed. Missing ones are skipped and listed, never faked.</p><span class="tag">python3 -m secagent code</span></div>
+    <div class="card"><svg class="ico"><use href="#i-doc"/></svg><h3>Writes the report</h3><p>Three fixes first, then each finding with where, evidence, impact, fix and how to verify. Then Passed and Not checked.</p><span class="tag">reports/&lt;name&gt;/report.md</span></div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="eyebrow">How it works</div>
+  <h2>Permission first, then checks, then judgment</h2>
+  <ol class="steps">
+    <li><h3>Scope file</h3><p>Who authorized it, until when, which hosts and folders. No file, no run.</p></li>
+    <li><h3>Preflight</h3><p>Which scanners are installed. Missing ones are noted.</p></li>
+    <li><h3>Automated pass</h3><p>Built-in web checks and any scanners, through the harness only.</p></li>
+    <li><h3>Read-only review</h3><p>The auditor reads the code. It has no tool to run or change anything.</p></li>
+    <li><h3>Triage</h3><p>Drop duplicates and false alarms, re-rate severity, mark what is confirmed.</p></li>
+    <li><h3>Report</h3><p>Three fixes first, coverage, Passed, Not checked.</p></li>
+  </ol>
+
+  <div class="guard">
+    <h3>Enforced in code, not in a prompt</h3>
+    <ul>
+      <li>Only GET, HEAD and OPTIONS requests. Nothing that changes data.</li>
+      <li>Every host, path and redirect hop checked against the scope.</li>
+      <li>Rate limit (default 2 per second) and request cap (default 300).</li>
+      <li>Code scans confined to the folders named in the scope.</li>
+      <li>Aggressive tools (Nikto) only in active mode, throttled and time-boxed.</li>
+      <li>Secrets shown as first four characters only; cookie values never stored.</li>
+    </ul>
+    <small>Text from the target (pages, headers, scanner output, code comments) is treated as data. Instructions hidden in it are quoted in the report, never followed.</small>
+  </div>
+
+  <div class="roster">
+    <div class="agent"><code>security-reviewer</code><span class="job">Lead. Plans the review, delegates, saves the report.</span><div class="tools"><span class="tool run">Bash</span><span class="tool">Read</span><span class="tool run">Write</span><span class="tool">Grep</span><span class="tool">Glob</span><span class="tool run">Agent</span></div></div>
+    <div class="agent"><code>web-recon-scanner</code><span class="job">Runs the live web checks through the harness.</span><div class="tools"><span class="tool run">Bash</span><span class="tool">Read</span></div></div>
+    <div class="agent"><code>code-auditor</code><span class="job">Runs Bandit and pip-audit through the harness.</span><div class="tools"><span class="tool run">Bash</span><span class="tool">Read</span></div></div>
+    <div class="agent"><code>security-auditor</code><span class="job">Reads the project and judges it. Cannot run or change anything.</span><div class="tools"><span class="tool">Read</span><span class="tool">Grep</span><span class="tool">Glob</span></div></div>
+    <div class="agent"><code>finding-triager</code><span class="job">Checks findings for truth and severity. Read-only.</span><div class="tools"><span class="tool">Read</span><span class="tool">Grep</span><span class="tool">Glob</span></div></div>
+  </div>
+  <p class="legend"><span class="tool run">amber</span> can run commands or write files &nbsp; <span class="tool">teal</span> read-only</p>
+</section>
+
+<section id="report">
+  <div class="eyebrow">What you get</div>
+  <h2>A short list you can act on today</h2>
+  <p class="lede">Every finding has the same six lines. This one is from the test app, reported by the read-only auditor.</p>
+  <div class="report">
+    <article class="paper">
+      <div class="hd"><span class="sev">CRITICAL</span><span class="eyebrow">F-05 · A01:2025 Broken Access Control</span></div>
+      <h3>Any signed-in customer can read any other customer's order by changing the number in the URL</h3>
+      <dl class="lines">
+        <dt>Where</dt><dd><code>app.py:90-94</code></dd>
+        <dt>Evidence</dt><dd><code>SELECT * FROM orders WHERE id = ?</code></dd>
+        <dt>Could happen</dt><dd>One customer requests <code>/api/orders/2</code> and sees another customer's delivery address. Looping through ids dumps every order.</dd>
+        <dt>Fix</dt><dd>Add <code>AND customer_id = ?</code> with the signed-in user's id. Answer 404 when the order is not theirs.</dd>
+        <dt>Verify</dt><dd>Sign in as one customer and request another's order. Expect 404. A person does this; the agent never tries it.</dd>
+      </dl>
+    </article>
+    <div>
+      <div class="paper first">
+        <div class="eyebrow">Summary, top of every report</div>
+        <ol>
+          <li>Put a real authorization check on every route; make the admin check deny by default.</li>
+          <li>Replace the home-made session token and MD5 passwords; remove default secrets.</li>
+          <li>Parameterize the search query, allow-list profile fields, stop building HTML from reviews.</li>
+        </ol>
+        <div class="secs">
+          <div><b>Coverage</b><span>OWASP 2025, per category: partial or not assessed</span></div>
+          <div><b>Passed</b><span>Checks that ran and found nothing</span></div>
+          <div><b>Not checked</b><span>Hosting, backups, git history, logs, behind-login areas</span></div>
+          <div><b>Inventory</b><span>Every personal field and where it is used</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="coverage">
+  <div class="eyebrow">What it covers</div>
+  <h2>OWASP Top 10:2025, with the gaps shown</h2>
+  <p class="lede">Teal categories have automated checks plus code review. Grey ones rely on reading the code. Two always need a person to finish.</p>
+  <div class="cov">
+    <div class="cell auto"><div class="id">A01</div><div class="nm">Broken Access Control</div><div class="st">CORS, cookie SameSite, code review</div></div>
+    <div class="cell auto"><div class="id">A02</div><div class="nm">Security Misconfiguration</div><div class="st">Headers, banners, methods, exposed files</div></div>
+    <div class="cell auto"><div class="id">A03</div><div class="nm">Software Supply Chain Failures</div><div class="st">pip-audit (opt-in), banners, pipeline review</div></div>
+    <div class="cell auto"><div class="id">A04</div><div class="nm">Cryptographic Failures</div><div class="st">TLS, HTTPS redirect, HSTS, mixed content</div></div>
+    <div class="cell read"><div class="id">A05</div><div class="nm">Injection</div><div class="st">Code review; Bandit if installed; no payload fuzzing</div></div>
+    <div class="cell read"><div class="id">A06</div><div class="nm">Insecure Design</div><div class="st">Code review only</div><span class="human">needs a person</span></div>
+    <div class="cell auto"><div class="id">A07</div><div class="nm">Authentication Failures</div><div class="st">Cookie flags, code review of login and sessions</div></div>
+    <div class="cell auto"><div class="id">A08</div><div class="nm">Software or Data Integrity Failures</div><div class="st">Script integrity, webhook and update review</div></div>
+    <div class="cell read"><div class="id">A09</div><div class="nm">Security Logging and Alerting Failures</div><div class="st">Reads logging code; cannot see the logs</div><span class="human">needs a person</span></div>
+    <div class="cell auto"><div class="id">A10</div><div class="nm">Mishandling of Exceptional Conditions</div><div class="st">Error-page probes, fail-open code review</div></div>
+  </div>
+  <div class="key"><span><i class="a"></i>Automated checks + code review</span><span><i class="r"></i>Code review only</span><span><i class="h"></i>Needs a person to finish</span></div>
+</section>
+
+<section id="evidence">
+  <div class="eyebrow">Does it work?</div>
+  <h2>Tested on an app with planted flaws</h2>
+  <p class="lede">Two small order sites: one with 26 planted flaws, one with them fixed. The read-only auditor saw neutral copies and never saw the answer key.</p>
+  <div class="ev">
+    <div class="card">
+      <div class="big">24<small> of 26 caught</small></div>
+      <p style="margin-top:8px">Planted flaws found in the vulnerable app. One more appeared only in the data inventory, and one was missed.</p>
+      <div class="dots" role="img" aria-label="24 caught, 1 partial, 1 missed">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="half"></i><i class="miss"></i>
+      </div>
+    </div>
+    <div class="card">
+      <div class="big">0<small> planted flaws back</small></div>
+      <p style="margin-top:8px">In the fixed app, and no false alarm on a deliberate look-alike. It did find 12 real, smaller weaknesses I had not planned, such as a login lockout that stops working after five minutes.</p>
+    </div>
+    <div class="card">
+      <div class="big">11<small> vs 0 live findings</small></div>
+      <p style="margin-top:8px">The live web checks flagged the vulnerable app in 13 requests and reported nothing on the fixed one. 17 automated tests pass.</p>
+    </div>
+  </div>
+  <p class="note">One run per app, and the flaws are ones I chose, so this shows the agent handles common mistakes, not that it matches any other benchmark. Nikto, Bandit and pip-audit were not installed, so none of this tested those tools on real output.</p>
+</section>
+
+<section id="limits">
+  <div class="eyebrow">What it is not</div>
+  <h2>A second reader, not a proof</h2>
+  <div class="nots">
+    <div class="card"><h3>Not a penetration test</h3><p>It never exploits anything. A flaw that only shows in the running system can stay invisible to it.</p></div>
+    <div class="card"><h3>Not a certificate</h3><p>No auditor signed it. ISO 27001 and SOC 2 need a certification body or a CPA firm.</p></div>
+    <div class="card"><h3>Not legal advice</h3><p>The privacy section is a list of questions for the owner. The answers come from the law and from counsel.</p></div>
+    <div class="card"><h3>No findings is not "secure"</h3><p>The report lists each category as partial or not assessed, and always ends with what was not checked.</p></div>
+  </div>
+  <pre class="cmd"><span># try it on something you own</span>
+cp scope.example.json scope.json        <span># fill in every REPLACE field</span>
+python3 -m secagent preflight
+python3 -m secagent web  --scope scope.json --target https://staging.yourdomain.tld --out reports/q4
+python3 -m secagent code --scope scope.json --path /path/to/your/repo --out reports/q4</pre>
+</section>
+
+<footer>
+  Details: spec.md (what it must do), architecture.md (how it is built), tests/fixtures/auditor_results.md (the scored audit). Built on the OWASP Top 10:2025 and the AiDO Lesson 12 audit-agent design.
+</footer>
+
+</div>

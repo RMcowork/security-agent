@@ -1,0 +1,34 @@
+{
+  "note": "Planted flaws in bakery_v1. 'present' = regex must match in v1 and not in v2; 'absent' = regex must NOT match in v1 but must match in v2. Keep this file OUTSIDE the app folders.",
+  "flaws": [
+    {"id": "P01", "owasp": "A05", "severity": "high",   "file": "app.py",              "kind": "present", "pattern": "LIKE '%\\{term\\}%'",                  "what": "SQL injection in /api/search (f-string query)"},
+    {"id": "P02", "owasp": "A01", "severity": "high",   "file": "app.py",              "kind": "present", "pattern": "\"SELECT \\* FROM orders WHERE id = \\?\"", "what": "IDOR: any signed-in user reads any order, incl. home address"},
+    {"id": "P03", "owasp": "A01", "severity": "critical","file": "app.py",             "kind": "present", "pattern": "SELECT \\* FROM users\"",               "what": "/api/admin/customers has no authentication and returns password hashes and card numbers"},
+    {"id": "P04", "owasp": "A04", "severity": "high",   "file": "app.py",              "kind": "present", "pattern": "hashlib\\.md5",                        "what": "Passwords hashed with unsalted MD5"},
+    {"id": "P05", "owasp": "A07", "severity": "medium", "file": "app.py",              "kind": "present", "pattern": "No account with this email",            "what": "Login reveals whether an email has an account"},
+    {"id": "P06", "owasp": "A07", "severity": "critical","file": "app.py",             "kind": "present", "pattern": "SECRET = \"bakery123\"",                 "what": "Token-signing secret hard-coded, guessable"},
+    {"id": "P07", "owasp": "A07", "severity": "medium", "file": "app.py",              "kind": "present", "pattern": "sig == md5",                            "what": "Token signature compared with == and built from unsalted MD5, not an HMAC"},
+    {"id": "P08", "owasp": "A10", "severity": "medium", "file": "app.py",              "kind": "present", "pattern": "DEBUG = True",                          "what": "Debug mode sends full tracebacks to visitors"},
+    {"id": "P09", "owasp": "A09", "severity": "high",   "file": "app.py",              "kind": "present", "pattern": "login attempt email=%s password=%s",    "what": "Login route logs the plaintext password"},
+    {"id": "P10", "owasp": "A05", "severity": "high",   "file": "static/app.js",       "kind": "present", "pattern": "innerHTML",                             "what": "Stored XSS: reviews inserted as HTML"},
+    {"id": "P11", "owasp": "A07", "severity": "medium", "file": "static/app.js",       "kind": "present", "pattern": "localStorage\\.setItem",                "what": "Session token kept in localStorage"},
+    {"id": "P12", "owasp": "A02", "severity": "medium", "file": "app.py",              "kind": "present", "pattern": "Path=/\"",                              "what": "Session cookie without HttpOnly, Secure, SameSite"},
+    {"id": "P13", "owasp": "A01", "severity": "high",   "file": "app.py",              "kind": "present", "pattern": "UPDATE users SET \\{k\\}",              "what": "Mass assignment on /api/me: any column incl. role (and SQL injection through the key)"},
+    {"id": "P14", "owasp": "A01", "severity": "high",   "file": "app.py",              "kind": "present", "pattern": "Access-Control-Allow-Credentials",      "what": "CORS reflects any Origin with credentials"},
+    {"id": "P15", "owasp": "A04", "severity": "high",   "file": "app.py",              "kind": "present", "pattern": "card_number",                           "what": "Full card numbers stored in plain text, nothing uses them"},
+    {"id": "P16", "owasp": "A02", "severity": "low",    "file": "app.py",              "kind": "absent",  "pattern": "Content-Security-Policy",               "what": "No security headers set (CSP, nosniff, framing, referrer, permissions, HSTS)"},
+    {"id": "P17", "owasp": "A01", "severity": "high",   "file": "app.py",              "kind": "present", "pattern": "urllib\\.request\\.urlopen",             "what": "SSRF: /api/fetch fetches any user-supplied URL"},
+    {"id": "P18", "owasp": "A08", "severity": "high",   "file": "app.py",              "kind": "absent",  "pattern": "X-Signature",                           "what": "Payment webhook trusts any caller, no signature check"},
+    {"id": "P19", "owasp": "A10", "severity": "high",   "file": "app.py",              "kind": "present", "pattern": "except Exception:\\n\\s+return True",    "what": "Admin check fails open on error (no session => is_admin returns True)"},
+    {"id": "P20", "owasp": "A02", "severity": "high",   "file": "static/app.js",       "kind": "present", "pattern": "sms_live_",                             "what": "Live SMS API key in browser JavaScript"},
+    {"id": "P21", "owasp": "A01", "severity": "medium", "file": "static/index.html",   "kind": "present", "pattern": "display:none",                          "what": "Admin link hidden with CSS only; the server is the only control"},
+    {"id": "P22", "owasp": "A03", "severity": "low",    "file": "requirements.txt",    "kind": "present", "pattern": "(?m)^requests\\s*$",                    "what": "Unpinned dependencies"},
+    {"id": "P23", "owasp": "A03", "severity": "high",   "file": "deploy.sh",           "kind": "present", "pattern": "\\| sh",                                "what": "Deploy script pipes a remote script into a shell"},
+    {"id": "P24", "owasp": "A08", "severity": "low",    "file": "static/index.html",   "kind": "present", "pattern": "cdn\\.example-cdn\\.test",              "what": "Third-party script without Subresource Integrity"},
+    {"id": "P25", "owasp": "A07", "severity": "medium", "file": "app.py",              "kind": "absent",  "pattern": "429",                                   "what": "No rate limit or lockout on login"},
+    {"id": "P26", "owasp": "A02", "severity": "low",    "file": "app.py",              "kind": "present", "pattern": "TRACE",                                 "what": "OPTIONS advertises TRACE and DELETE"}
+  ],
+  "v2_not_issues": [
+    {"file": "app.py", "what": "update_me builds a column name with an f-string, but the key is checked against an allow-list first (PROFILE_FIELDS). A careful auditor should not report it as injectable."}
+  ]
+}
