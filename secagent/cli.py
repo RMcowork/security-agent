@@ -82,19 +82,20 @@ def cmd_report(a: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="secagent", description=__doc__)
+    # allow_abbrev=False: flags must be spelled out, so the agent guard and the CLI read them alike.
+    p = argparse.ArgumentParser(prog="secagent", description=__doc__, allow_abbrev=False)
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("preflight", help="list installed/missing scanners").set_defaults(fn=cmd_preflight)
 
-    w = sub.add_parser("web", help="review a website/service (scope-gated)")
+    w = sub.add_parser("web", help="review a website/service (scope-gated)", allow_abbrev=False)
     w.add_argument("--scope", required=True)
     w.add_argument("--target", required=True)
     w.add_argument("--out")
     w.add_argument("--no-nikto", action="store_true", help="skip Nikto even in active mode")
     w.set_defaults(fn=cmd_web)
 
-    c = sub.add_parser("code", help="review source code (scope-gated)")
+    c = sub.add_parser("code", help="review source code (scope-gated)", allow_abbrev=False)
     c.add_argument("--scope", required=True)
     c.add_argument("--path", required=True)
     c.add_argument("--out")
@@ -102,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="also run pip-audit (sends package names/versions to a public advisory service)")
     c.set_defaults(fn=cmd_code)
 
-    r = sub.add_parser("report", help="rebuild report.md from saved results")
+    r = sub.add_parser("report", help="rebuild report.md from saved results", allow_abbrev=False)
     r.add_argument("--out", required=True)
     r.set_defaults(fn=cmd_report)
 

@@ -135,6 +135,7 @@ read-only auditor.
 | SR-8 | Secrets are never printed: first four characters only. Cookie values are never recorded. |
 | SR-9 | Tool-produced findings start at `likely` or `possible`; `confirmed` needs evidence that proves it. |
 | SR-10 | The read-only roles (`security-auditor`, `finding-triager`) have no tool that can write, run or send. |
+| SR-11 | Agents with Bash, Write or Agent must be unable to get around the scope gate: only `python3 -m secagent` commands, only Markdown under `reports/`, only the four helpers. **Not yet met:** `hooks/agent_guard.py` implements and unit-tests the rule, but in the live probe on 2026-12-02 the hook did not run and `curl --version` was not blocked. |
 
 ## 6. OWASP Top 10:2025 coverage requirement
 

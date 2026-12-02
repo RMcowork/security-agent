@@ -45,6 +45,37 @@ Two layers on purpose:
 | `security-auditor` | Read, Grep, Glob | Reads the project, walks the OWASP 2025 checklist, drafts data inventory and privacy questions | An auditor needs eyes, not hands (Lesson 12). It sends nothing and changes nothing, so a prompt-injected auditor can do little harm. |
 | `finding-triager` | Read, Grep, Glob | Dedupes, removes false positives, re-rates, completes Fix/Verify | Judgment only. Live reproduction becomes a `Verify` step for a person. |
 
+### Agent guard (`hooks/agent_guard.py`)
+
+The scope gate lives in the harness, so an agent with a free shell could walk around it with `curl`.
+The guard is a `PreToolUse` hook declared in the frontmatter of the agents that can run, write or spawn:
+
+| Agent | Bash | Write | Agent |
+|---|---|---|---|
+| `security-reviewer` | `secagent preflight`, `web`, `code`, `report` | `.md` under `reports/` | the four helpers |
+| `web-recon-scanner` | `secagent web` | none | none |
+| `code-auditor` | `secagent code` | none | none |
+
+It allows one plain command with no quotes, operators or expansion, run from the project root, using
+the project's own `scope.json` and writing only under `reports/`. Any error exits 2, because Claude
+Code lets a call proceed on every other exit code.
+
+**Status: not enforced in the setup where it was tried.** On 2026-12-02 a probe agent
+(`web-recon-scanner`) ran `curl --version` and no `[agent guard]` message appeared. The script's
+decisions are covered by `tests/test_guard.py`; whether Claude Code calls it is not. Claude Code's
+documentation says project subagent hooks run only after the workspace trust dialog has been accepted
+for the folder, and are otherwise skipped. Definitions loaded before the hook was added are another
+possible cause. Neither has been confirmed.
+
+**To check it:** accept workspace trust for this folder, start a new session, and ask
+`web-recon-scanner` to run `curl --version`. It is working only if the call is blocked with
+`[agent guard] blocked`.
+
+**What it does not cover even when working:** the main conversation, plugin installs (frontmatter
+hooks are ignored there), and anything a permitted `secagent` run does. A network allow-list in the
+Claude Code sandbox is the stronger backstop. If hooks cannot be relied on, the next step is to give
+these agents no Bash at all and expose `secagent` as a small MCP server.
+
 ## 3. Harness modules (`secagent/`)
 
 | Module | Responsibility |
