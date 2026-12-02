@@ -88,7 +88,8 @@ class LiveWeb(unittest.TestCase):
         for needle in ("CORS reflects arbitrary Origin with credentials", "Version disclosed in server",
                        "Missing Content-Security-Policy", "Verbose error output",
                        "Risky HTTP methods", "Third-party resource without Subresource Integrity",
-                       "Missing X-Content-Type-Options", "No clickjacking protection"):
+                       "Missing X-Content-Type-Options", "No clickjacking protection",
+                       "Admin link hidden only in the browser: /api/admin/customers"):
             self.assertIn(needle, titles)
 
     def test_v2_is_clean(self):

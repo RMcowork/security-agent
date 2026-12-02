@@ -61,6 +61,14 @@ no `.gitignore`. Accuracy of what it reported looked high; severities ran a litt
 So `bakery_v2` means "every planted flaw fixed", not "flawless". The ground-truth tests still hold,
 and the web checks still report nothing for v2, but the auditor shows the fixed app is not clean.
 
+## Follow-up on the miss (P21)
+
+Added after this run: a built-in web check (`admin_links`) that reports links to administrative paths
+in the home page HTML and whether they are hidden, plus an explicit step in the auditor's checklist.
+The web check catches P21 in `bakery_v1` and reports nothing on `bakery_v2`. **The blind audit has not
+been re-run**, so the score above is unchanged. A re-run would also be a weaker test, because the
+checklist was changed with this miss in mind.
+
 ## Caveats
 
 - The v2 comment `# key is allow-listed` is a hint the auditor read and confirmed as accurate; a

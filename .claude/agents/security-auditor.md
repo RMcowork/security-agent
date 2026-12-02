@@ -39,6 +39,10 @@ only that; say so in the report.
 - A05: text inserted as HTML (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`,
   `v-html`, `dangerouslySetInnerHTML`); the fix is `textContent`.
 - A07: session or token kept in `localStorage`; cookies without HttpOnly, Secure, SameSite=Lax.
+- A01: search every HTML file and template for links and form actions to administrative paths
+  (`/admin`, `/wp-admin`, `/manage`, `/internal`, `/debug` and the like). For each one, note whether
+  it is hidden with CSS or `hidden`, and check that the server route behind it verifies the role.
+  Report a link that is only hidden as its own finding, even if the route is already reported.
 
 **Backend** (every request is a stranger)
 - A01: every route checks who you are *and* may you do this to this record; deny by default;

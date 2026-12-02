@@ -112,7 +112,7 @@ read-only auditor.
 | ID | Requirement |
 |---|---|
 | FR-1 | `preflight` lists which external scanners are installed and how to install the missing ones. |
-| FR-2 | `web` runs built-in checks: security headers, version banners, cookies on the home response, TLS certificate validity and expiry, HTTP-to-HTTPS redirect, CORS origin reflection, risky methods, verbose error output, third-party script integrity and mixed content. |
+| FR-2 | `web` runs built-in checks: security headers, version banners, cookies on the home response, TLS certificate validity and expiry, HTTP-to-HTTPS redirect, CORS origin reflection, risky methods, verbose error output, third-party script integrity and mixed content, and links or form actions to administrative paths in the home page HTML (noting hidden ones; the paths are not requested). |
 | FR-3 | In `active` mode only, `web` also probes a short list of well-known sensitive paths (GET, content-signature confirmed) and runs Nikto. |
 | FR-4 | `code` runs Bandit; with `--deps` also pip-audit on pinned requirements. |
 | FR-5 | A read-only auditor (`security-auditor`) maps the project, walks the OWASP 2025 checklist, drafts a data inventory and privacy questions for the owner. |
@@ -173,6 +173,8 @@ Each criterion is checked by a test or a recorded run; see `tests/`.
 ## 8. Known gaps and open questions
 
 - Cookie flags are only checked on the home response; cookies set at login are invisible.
+- The admin-link check reads only the home page's HTML. It misses links added by JavaScript,
+  elements hidden by a stylesheet rule instead of the tag's own attributes, and other pages.
 - No authenticated testing yet (needs a test-accounts section in the scope file).
 - Nikto, Bandit and pip-audit are not installed on the development machine, so the parsers are
   tested on sample data only.

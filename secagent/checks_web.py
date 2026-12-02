@@ -15,7 +15,8 @@ import socket
 import ssl
 import time
 from dataclasses import dataclass, field
-from urllib.parse import urlsplit
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit
 
 from .findings import CheckRun, Finding, dedupe
 from .net import BudgetExceeded, Fetcher, Response
@@ -35,6 +36,7 @@ IMPACT = {
     "secagent.error_handling": "Stack traces and file paths reveal internals that help an attacker plan the next step.",
     "secagent.page_integrity": "If the third-party host is compromised or the page is tampered with in transit, attacker code runs on your page.",
     "secagent.sensitive_paths": "Anyone on the internet can fetch this resource; it may hold secrets or source code.",
+    "secagent.admin_links": "If the server relies on the link being hidden, anyone who reads the page source can open the admin function.",
 }
 VERIFY = {
     "secagent.headers": _DEVTOOLS_HEADERS,
@@ -47,6 +49,7 @@ VERIFY = {
     "secagent.error_handling": "Open a non-existent URL: expect a short message and a reference, not a trace.",
     "secagent.page_integrity": "View Source and search for <script and <link tags that point at other hosts.",
     "secagent.sensitive_paths": "Open the URL in a browser: expect 404 or a sign-in page.",
+    "secagent.admin_links": "Open the path in a private window, signed out, then as a normal user: expect a refusal both times.",
 }
 
 
@@ -267,6 +270,79 @@ def check_page_integrity(c: Ctx) -> None:
                   src, conf="likely")
 
 
+# ------------------------------------------------------------- admin links
+_ADMIN_SEGMENTS = {"admin", "administrator", "wp-admin", "adminer", "phpmyadmin", "backoffice",
+                   "manage", "management", "superuser", "staff", "internal", "console", "debug",
+                   "actuator"}
+_HIDDEN_STYLE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.I)
+_HIDDEN_CLASSES = {"hidden", "d-none", "is-hidden", "invisible"}
+_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source",
+         "track", "wbr"}
+
+
+class _LinkCollector(HTMLParser):
+    """Collects link/form targets and whether the element or an ancestor hides them."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[tuple[str, bool]] = []  # (tag, hidden here or above)
+        self.links: list[tuple[str, bool]] = []  # (url, hidden)
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: (v or "") for k, v in attrs}
+        hidden = (
+            (self.stack[-1][1] if self.stack else False)
+            or "hidden" in a
+            or bool(_HIDDEN_STYLE.search(a.get("style", "")))
+            or bool(_HIDDEN_CLASSES & set(a.get("class", "").lower().split()))
+        )
+        url = a.get("href") if tag in ("a", "area") else a.get("action") if tag == "form" else None
+        if url:
+            self.links.append((url.strip(), hidden))
+        if tag not in _VOID:
+            self.stack.append((tag, hidden))
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                return
+
+
+def find_admin_links(html: str, base: str) -> list[tuple[str, bool]]:
+    """Same-host links to administrative-looking paths, as (path, hidden_in_browser)."""
+    parser = _LinkCollector()
+    parser.feed(html)
+    host = urlsplit(base).hostname
+    found: dict[str, bool] = {}
+    for url, hidden in parser.links:
+        try:
+            parts = urlsplit(urljoin(base + "/", url))
+            same_host = parts.hostname == host
+        except ValueError:
+            continue
+        if parts.scheme not in ("http", "https") or not same_host:
+            continue
+        segments = {s.split(".")[0] for s in parts.path.lower().split("/") if s}
+        if segments & _ADMIN_SEGMENTS:
+            found[parts.path] = found.get(parts.path, False) or hidden
+    return sorted(found.items())
+
+
+def check_admin_links(c: Ctx) -> None:
+    """Reads only the home page already fetched; the linked paths are never requested."""
+    if "html" not in (c.home.header("content-type") or "").lower():
+        return
+    for path, hidden in find_admin_links(c.home.text, c.base)[:10]:
+        title = (f"Admin link hidden only in the browser: {path}" if hidden
+                 else f"Page links to an administrative path: {path}")
+        c.add(title, "low" if hidden else "info", "A01", "CWE-425",
+              f"Home page HTML links to {path}" + (" inside a hidden element." if hidden else "."),
+              "Hiding or omitting a link protects nothing. Check on the server, on every request, "
+              "that the caller is signed in and has the admin role.",
+              "secagent.admin_links", conf="possible", target=c.base + path)
+
+
 # ------------------------------------------------- sensitive paths (active)
 _SENSITIVE = [
     ("/.git/HEAD", r"^ref: refs/", "Exposed .git repository", "high", "CWE-527"),
@@ -301,6 +377,7 @@ CHECKS = [
     ("methods", check_methods, ["A02"], False, False),
     ("error_handling", check_error_handling, ["A10", "A02"], False, False),
     ("page_integrity", check_page_integrity, ["A08", "A04"], False, False),
+    ("admin_links", check_admin_links, ["A01"], False, False),
     ("sensitive_paths", check_sensitive_paths, ["A02"], False, True),
 ]
 

@@ -100,6 +100,33 @@ class ParserTests(unittest.TestCase):
             self.assertEqual(run.status, "skipped")
 
 
+class AdminLinkTests(unittest.TestCase):
+    BASE = "https://shop.test.local"
+
+    def find(self, html):
+        return checks_web.find_admin_links(html, self.BASE)
+
+    def test_hidden_by_style_attribute_class_or_ancestor(self):
+        for html in ('<a href="/admin" style="display: none">x</a>',
+                     '<a hidden href="/admin">x</a>',
+                     '<a class="btn d-none" href="/admin">x</a>',
+                     '<div style="visibility:hidden"><p><br><a href="/admin">x</a></p></div>'):
+            self.assertEqual(self.find(html), [("/admin", True)], html)
+
+    def test_visible_links_and_forms(self):
+        self.assertEqual(self.find('<div hidden><br></div><a href="/api/admin/customers">x</a>'),
+                         [("/api/admin/customers", False)])
+        self.assertEqual(self.find('<form action="/wp-admin/post.php"></form>'),
+                         [("/wp-admin/post.php", False)])
+        self.assertEqual(self.find('<a href="admin.php">x</a>'), [("/admin.php", False)])
+
+    def test_ignores_ordinary_external_and_non_web_links(self):
+        html = ('<a href="/products">a</a><a href="/blog/administration-tips">b</a>'
+                '<a href="https://other.example/admin">c</a><a href="mailto:admin@shop.test.local">d</a>'
+                '<a href="http://[bad">e</a><a href="#admin">f</a>')
+        self.assertEqual(self.find(html), [])
+
+
 class WeakHandler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
