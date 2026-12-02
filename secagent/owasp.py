@@ -1,5 +1,7 @@
 """OWASP Top 10:2025 categories (https://top10.owasp.org/2025/)."""
 
+from __future__ import annotations
+
 OWASP_2025 = {
     "A01": "Broken Access Control",  # includes SSRF (CWE-918) since 2025
     "A02": "Security Misconfiguration",
