@@ -42,15 +42,21 @@ def load_secrets():
     return secret.encode(), hook.encode()
 
 
+def derive_key(password, salt):
+    if hasattr(hashlib, "scrypt"):
+        return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+    # Some Python builds (macOS system Python) have no scrypt.
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000)
+
+
 def hash_password(password):
     salt = os.urandom(16)
-    digest = hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
-    return f"{salt.hex()}:{digest.hex()}"
+    return f"{salt.hex()}:{derive_key(password, salt).hex()}"
 
 
 def check_password(password, stored):
     salt_hex, _, digest_hex = stored.partition(":")
-    digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt_hex), n=2**14, r=8, p=1)
+    digest = derive_key(password, bytes.fromhex(salt_hex))
     return hmac.compare_digest(digest.hex(), digest_hex)
 
 
