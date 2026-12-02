@@ -261,7 +261,7 @@
   <h2>Four jobs, one report</h2>
   <div class="fn">
     <div class="card"><svg class="ico"><use href="#i-eye"/></svg><h3>Reads the code</h3><p>A read-only auditor maps routes, tables, secrets and providers, walks the OWASP 2025 checklist, and drafts a data inventory.</p><span class="tag">security-auditor</span></div>
-    <div class="card"><svg class="ico"><use href="#i-globe"/></svg><h3>Checks the live site</h3><p>Ten built-in checks: headers, TLS, cookies, CORS, error pages, third-party scripts and more. Active mode adds exposed-file probes.</p><span class="tag">python3 -m secagent web</span></div>
+    <div class="card"><svg class="ico"><use href="#i-globe"/></svg><h3>Checks the live site</h3><p>Eleven built-in checks: headers, TLS, cookies, CORS, error pages, admin links and more. Active mode adds exposed-file probes.</p><span class="tag">python3 -m secagent web</span></div>
     <div class="card"><svg class="ico"><use href="#i-tool"/></svg><h3>Runs scanners you have</h3><p>Bandit, pip-audit and Nikto when installed. Missing ones are skipped and listed, never faked.</p><span class="tag">python3 -m secagent code</span></div>
     <div class="card"><svg class="ico"><use href="#i-doc"/></svg><h3>Writes the report</h3><p>Three fixes first, then each finding with where, evidence, impact, fix and how to verify. Then Passed and Not checked.</p><span class="tag">reports/&lt;name&gt;/report.md</span></div>
   </div>
@@ -280,7 +280,7 @@
   </ol>
 
   <div class="guard">
-    <h3>Enforced in code, not in a prompt</h3>
+    <h3>Enforced by the harness code</h3>
     <ul>
       <li>Only GET, HEAD and OPTIONS requests. Nothing that changes data.</li>
       <li>Every host, path and redirect hop checked against the scope.</li>
@@ -289,7 +289,8 @@
       <li>Aggressive tools (Nikto) only in active mode, throttled and time-boxed.</li>
       <li>Secrets shown as first four characters only; cookie values never stored.</li>
     </ul>
-    <small>Text from the target (pages, headers, scanner output, code comments) is treated as data. Instructions hidden in it are quoted in the report, never followed.</small>
+    <small>Known gap: agents that have a shell can still go around the harness. A guard hook to stop that is written but did not run when tried.</small>
+    <small>The agents are instructed to treat text from the target (pages, headers, scanner output, code comments) as data, and to quote hidden instructions instead of following them.</small>
   </div>
 
   <div class="roster">
